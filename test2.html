@@ -1,0 +1,1773 @@
+<!DOCTYPE html>
+<html lang="ka">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>საგამოცდო ტესტი</title>
+<style>
+  /* ── CONFIG ── */
+  :root {
+    --pass-threshold: 30;
+    --timer-minutes: 90;
+    --bg: #f5f4f0;
+    --surface: #ffffff;
+    --border: #d8d5ce;
+    --text: #1a1814;
+    --muted: #6b6760;
+    --accent: #1a1814;
+    --accent-light: #e8e5df;
+    --correct: #1a6b3a;
+    --wrong: #9b2020;
+    --correct-bg: #eaf5ee;
+    --wrong-bg: #fdf0f0;
+    --answered: #1a1814;
+    --unanswered: #e0ddd6;
+    --current: #1a1814;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; font-size: 16px; }
+  body {
+    font-family: 'BPG Arial', 'Sylfaen', 'DejaVu Sans', Georgia, serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    min-height: 100vh;
+  }
+
+  /* ── SCREENS ── */
+  .screen { display: none; min-height: 100vh; }
+  .screen.active { display: flex; flex-direction: column; }
+
+  /* ── START SCREEN ── */
+  #start-screen {
+    align-items: center;
+    justify-content: center;
+    padding: 40px 20px;
+  }
+  .start-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 56px 48px;
+    max-width: 480px;
+    width: 100%;
+  }
+  .start-card h1 {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.3px;
+    margin-bottom: 6px;
+  }
+  .start-card .subtitle {
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 36px;
+    padding-bottom: 36px;
+    border-bottom: 1px solid var(--border);
+  }
+  .info-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 14px;
+  }
+  .info-row:first-of-type { border-top: none; }
+  .info-row .label { color: var(--muted); }
+  .info-row .value { font-weight: 600; }
+  .btn-primary {
+    display: block;
+    width: 100%;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    padding: 14px 24px;
+    font-size: 15px;
+    font-family: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 32px;
+    letter-spacing: 0.2px;
+    transition: opacity 0.15s;
+  }
+  .btn-primary:hover { opacity: 0.85; }
+
+  /* ── EXAM SCREEN ── */
+  #exam-screen { flex-direction: row; height: 100vh; overflow: hidden; }
+
+  /* Sidebar */
+  .sidebar {
+    width: 220px;
+    min-width: 220px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .sidebar-header {
+    padding: 16px;
+    border-bottom: 1px solid var(--border);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+  .timer-block {
+    padding: 16px;
+    border-bottom: 1px solid var(--border);
+    text-align: center;
+  }
+  .timer-label { font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+  #timer-display {
+    font-size: 28px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 2px;
+  }
+  #timer-display.warning { color: #c0392b; }
+  .nav-grid {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 4px;
+    padding: 12px;
+    overflow-y: auto;
+    flex: 1;
+  }
+  .nav-btn {
+    aspect-ratio: 1;
+    border: 1.5px solid var(--unanswered);
+    background: transparent;
+    font-size: 11px;
+    font-family: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+    transition: all 0.1s;
+    border-radius: 2px;
+  }
+  .nav-btn.answered {
+    background: var(--answered);
+    border-color: var(--answered);
+    color: #fff;
+  }
+  .nav-btn.current {
+    border-color: var(--accent);
+    border-width: 2px;
+    color: var(--accent);
+  }
+  .nav-btn.current.answered {
+    background: var(--answered);
+    border-color: #fff;
+    outline: 2px solid var(--accent);
+    color: #fff;
+  }
+  .sidebar-footer {
+    padding: 12px;
+    border-top: 1px solid var(--border);
+  }
+  .progress-bar-wrap { background: var(--unanswered); height: 4px; border-radius: 2px; }
+  .progress-bar-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 2px;
+    transition: width 0.3s;
+  }
+  .progress-label {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 6px;
+    text-align: right;
+  }
+
+  /* Main exam area */
+  .exam-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .exam-topbar {
+    padding: 14px 32px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--surface);
+  }
+  .question-counter {
+    font-size: 13px;
+    color: var(--muted);
+    font-weight: 500;
+  }
+  .section-tag {
+    font-size: 11px;
+    color: var(--muted);
+    background: var(--accent-light);
+    padding: 3px 10px;
+    border-radius: 2px;
+    letter-spacing: 0.5px;
+  }
+  .question-area {
+    flex: 1;
+    overflow-y: auto;
+    padding: 48px 56px;
+    max-width: 760px;
+    width: 100%;
+    margin: 0 auto;
+  }
+  .question-text {
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.65;
+    margin-bottom: 32px;
+    color: var(--text);
+  }
+  .passage-block {
+    background: var(--accent-light);
+    border-left: 3px solid var(--accent);
+    padding: 16px 20px;
+    margin-bottom: 28px;
+    font-size: 14px;
+    line-height: 1.75;
+    color: var(--text);
+    border-radius: 0 2px 2px 0;
+  }
+  .passage-label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+  .options-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .option-btn {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 14px 18px;
+    border: 1.5px solid var(--border);
+    background: var(--surface);
+    font-family: inherit;
+    font-size: 15px;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.12s, background 0.12s;
+    line-height: 1.55;
+    color: var(--text);
+    border-radius: 2px;
+    width: 100%;
+  }
+  .option-btn:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-light); }
+  .option-btn.selected {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: #fff;
+  }
+  /* instant feedback states */
+  .option-btn:disabled { cursor: default; }
+  .option-btn.feedback-correct {
+    border-color: var(--correct) !important;
+    background: var(--correct-bg) !important;
+    color: var(--correct) !important;
+  }
+  .option-btn.feedback-wrong {
+    border-color: var(--wrong) !important;
+    background: var(--wrong-bg) !important;
+    color: var(--wrong) !important;
+  }
+  .option-btn.feedback-correct .option-letter,
+  .option-btn.feedback-wrong .option-letter { opacity: 1; }
+  /* feedback indicator icon after letter */
+  .feedback-icon {
+    margin-left: auto;
+    font-size: 15px;
+    font-style: normal;
+  }
+  /* nav dot colors for correct/wrong */
+  .nav-btn.correct {
+    background: var(--correct);
+    border-color: var(--correct);
+    color: #fff;
+  }
+  .nav-btn.wrong {
+    background: var(--wrong);
+    border-color: var(--wrong);
+    color: #fff;
+  }
+  .nav-btn.current.correct {
+    outline: 2px solid var(--correct);
+    border-color: #fff;
+  }
+  .nav-btn.current.wrong {
+    outline: 2px solid var(--wrong);
+    border-color: #fff;
+  }
+  .option-letter {
+    font-size: 12px;
+    font-weight: 700;
+    min-width: 20px;
+    margin-top: 2px;
+    opacity: 0.6;
+  }
+  .option-btn.selected .option-letter { opacity: 0.8; }
+  .exam-nav-bar {
+    padding: 16px 32px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    align-items: center;
+  }
+  .btn-nav {
+    padding: 10px 22px;
+    border: 1.5px solid var(--border);
+    background: transparent;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    color: var(--text);
+    transition: all 0.12s;
+    border-radius: 2px;
+  }
+  .btn-nav:hover { border-color: var(--accent); background: var(--accent-light); }
+  .btn-nav.btn-submit {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+  .btn-nav.btn-submit:hover { opacity: 0.85; }
+  .btn-nav:disabled { opacity: 0.35; cursor: default; }
+
+  /* ── RESULTS SCREEN ── */
+  #results-screen {
+    align-items: flex-start;
+    justify-content: flex-start;
+    padding: 0;
+    overflow-y: auto;
+  }
+  .results-content { width: 100%; max-width: 760px; margin: 0 auto; padding: 48px 32px 80px; }
+  .result-summary {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 40px;
+    margin-bottom: 40px;
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 1px;
+    background-color: var(--border);
+  }
+  .result-stat {
+    background: var(--surface);
+    padding: 28px 32px;
+    text-align: center;
+  }
+  .result-stat .stat-value {
+    font-size: 36px;
+    font-weight: 700;
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+  .result-stat .stat-label {
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 0.5px;
+  }
+  .verdict {
+    font-size: 20px;
+    font-weight: 700;
+    padding: 5px 0;
+  }
+  .verdict.pass { color: var(--correct); }
+  .verdict.fail { color: var(--wrong); }
+  .review-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+  .review-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    margin-bottom: 12px;
+    overflow: hidden;
+  }
+  .review-item-header {
+    padding: 14px 20px;
+    font-size: 14px;
+    font-weight: 600;
+    border-bottom: 1px solid var(--border);
+    line-height: 1.5;
+  }
+  .review-detail {
+    padding: 12px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .review-answer {
+    font-size: 13.5px;
+    padding: 8px 12px;
+    border-radius: 2px;
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+  }
+  .review-answer.wrong-answer {
+    background: var(--wrong-bg);
+    color: var(--wrong);
+    border: 1px solid #f0c0c0;
+  }
+  .review-answer.correct-answer {
+    background: var(--correct-bg);
+    color: var(--correct);
+    border: 1px solid #b0d8be;
+  }
+  .review-answer .ans-label {
+    font-size: 11px;
+    font-weight: 700;
+    min-width: 60px;
+    margin-top: 1px;
+    opacity: 0.7;
+  }
+  .btn-restart {
+    display: inline-block;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    padding: 13px 32px;
+    font-size: 15px;
+    font-family: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 32px;
+    border-radius: 2px;
+    transition: opacity 0.15s;
+  }
+  .btn-restart:hover { opacity: 0.85; }
+
+  /* ── MODAL ── */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.45);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 40px;
+    max-width: 380px;
+    width: 90%;
+  }
+  .modal h2 { font-size: 18px; margin-bottom: 10px; }
+  .modal p { font-size: 14px; color: var(--muted); margin-bottom: 28px; line-height: 1.6; }
+  .modal-btns { display: flex; gap: 10px; }
+  .btn-cancel {
+    padding: 10px 20px;
+    border: 1.5px solid var(--border);
+    background: transparent;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    color: var(--text);
+    flex: 1;
+    border-radius: 2px;
+  }
+  .btn-confirm {
+    padding: 10px 20px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    flex: 1;
+    border-radius: 2px;
+  }
+
+  @media (max-width: 700px) {
+    #exam-screen { flex-direction: column; height: auto; overflow: auto; }
+    .sidebar { width: 100%; min-width: 0; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
+    .nav-grid { max-height: 160px; }
+    .question-area { padding: 24px 20px; }
+    .exam-topbar { padding: 10px 16px; }
+    .exam-nav-bar { padding: 12px 16px; }
+    .result-summary { grid-template-columns: 1fr; }
+    .start-card { padding: 32px 24px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- START -->
+<div id="start-screen" class="screen active">
+  <div class="start-card">
+    <h1>საგამოცდო ტესტი</h1>
+    <p class="subtitle">შინაგან საქმეთა სამინისტრო</p>
+    <div class="info-row"><span class="label">კითხვების რაოდენობა</span><span class="value" id="info-q-count">—</span></div>
+    <div class="info-row"><span class="label">ჩაბარების ზღვარი</span><span class="value">30 სწორი პასუხი</span></div>
+    <div class="info-row"><span class="label">დრო</span><span class="value">90 წუთი</span></div>
+    <div class="info-row"><span class="label">კითხვების მიმდევრობა</span><span class="value">შემთხვევითი</span></div>
+    <button class="btn-primary" onclick="startExam()">ტესტის დაწყება</button>
+  </div>
+</div>
+
+<!-- EXAM -->
+<div id="exam-screen" class="screen">
+  <div class="sidebar">
+    <div class="sidebar-header">კითხვები</div>
+    <div class="timer-block">
+      <div class="timer-label">დარჩენილი დრო</div>
+      <div id="timer-display">90:00</div>
+    </div>
+    <div class="nav-grid" id="nav-grid"></div>
+    <div class="sidebar-footer">
+      <div class="progress-bar-wrap"><div class="progress-bar-fill" id="progress-fill" style="width:0%"></div></div>
+      <div class="progress-label"><span id="progress-text">0 / 0</span></div>
+    </div>
+  </div>
+  <div class="exam-main">
+    <div class="exam-topbar">
+      <span class="question-counter" id="q-counter">კითხვა 1 / 64</span>
+      <span class="section-tag" id="section-tag"></span>
+    </div>
+    <div class="question-area">
+      <div class="question-text" id="question-text"></div>
+      <div class="options-list" id="options-list"></div>
+    </div>
+    <div class="exam-nav-bar">
+      <button class="btn-nav" id="btn-prev" onclick="prevQuestion()">← წინა</button>
+      <button class="btn-nav" id="btn-next" onclick="nextQuestion()">შემდეგი →</button>
+      <button class="btn-nav btn-submit" onclick="confirmSubmit()">დასრულება</button>
+    </div>
+  </div>
+</div>
+
+<!-- RESULTS -->
+<div id="results-screen" class="screen">
+  <div class="results-content">
+    <div class="result-summary" id="result-summary"></div>
+    <div class="review-title">შეცდომები</div>
+    <div id="review-list"></div>
+    <button class="btn-restart" onclick="restartExam()">ხელახლა დაწყება</button>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modal-overlay">
+  <div class="modal">
+    <h2>ტესტის დასრულება</h2>
+    <p id="modal-msg">გსურთ ტესტის დასრულება? ყველა გამოტოვებული კითხვა ჩაითვლება არასწორ პასუხად.</p>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeModal()">გაუქმება</button>
+      <button class="btn-confirm" onclick="submitExam()">დასრულება</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════
+// CONFIG
+// ═══════════════════════════════════════════
+const CONFIG = {
+  passThreshold: 30,
+  timerMinutes: 90,
+  storageKey: 'unarebi_exam_state_v2'
+};
+
+// ═══════════════════════════════════════════
+// QUESTION BANK (exact from PDF)
+// ═══════════════════════════════════════════
+const QUESTIONS = [
+  // ── ნაწილი I: ანალოგიები ──
+  {
+    id: 1,
+    section: 'ნაწილი I: ანალოგიები',
+    text: 'ჟეტონი : პოლიციელი ::',
+    options: [
+      { letter: 'A', text: 'მანტია : მოსამართლე' },
+      { letter: 'B', text: 'ჩაქუჩი : დურგალი' },
+      { letter: 'C', text: 'კალამი : მწერალი' },
+      { letter: 'D', text: 'ფორმა : ჯარისკაცი' }
+    ],
+    correctLetter: 'A'
+  },
+  {
+    id: 2,
+    section: 'ნაწილი I: ანალოგიები',
+    text: 'აფთიაქი : წამალი ::',
+    options: [
+      { letter: 'A', text: 'ბიბლიოთეკა : წიგნი' },
+      { letter: 'B', text: 'სასამართლო : კანონი' },
+      { letter: 'C', text: 'ციხე : ბადრაგი' },
+      { letter: 'D', text: 'სკოლა : დაფა' }
+    ],
+    correctLetter: 'A'
+  },
+  {
+    id: 3,
+    section: 'ნაწილი I: ანალოგიები',
+    text: 'დეტექტივი : გამოძიება ::',
+    options: [
+      { letter: 'A', text: 'ექიმი : მკურნალობა' },
+      { letter: 'B', text: 'მძღოლი : გზა' },
+      { letter: 'C', text: 'სტუდენტი : გამოცდა' },
+      { letter: 'D', text: 'მწვრთნელი : თამაში' }
+    ],
+    correctLetter: 'A'
+  },
+  {
+    id: 4,
+    section: 'ნაწილი I: ანალოგიები',
+    text: 'დანაშაული : სასჯელი ::',
+    options: [
+      { letter: 'A', text: 'მიზეზი : შედეგი' },
+      { letter: 'B', text: 'კითხვა : პასუხი' },
+      { letter: 'C', text: 'შრომა : ხელფასი' },
+      { letter: 'D', text: 'სირბილი : დაღლა' }
+    ],
+    correctLetter: 'A'
+  },
+  {
+    id: 5,
+    section: 'ნაწილი I: ანალოგიები',
+    text: 'კოდექსი : კანონი ::',
+    options: [
+      { letter: 'A', text: 'ლექსიკონი : სიტყვა' },
+      { letter: 'B', text: 'რუკა : ქალაქი' },
+      { letter: 'C', text: 'მენიუ : კერძი' },
+      { letter: 'D', text: 'ანბანი : ასო' }
+    ],
+    correctLetter: 'A'
+  },
+  {
+    id: 6,
+    section: 'ნაწილი I: ანალოგიები',
+    text: 'ექსპერტი : ლაბორატორია ::',
+    options: [
+      { letter: 'A', text: 'მსახიობი : სცენა' },
+      { letter: 'B', text: 'ფერმერი : ტრაქტორი' },
+      { letter: 'C', text: 'მუშა : ქარხანა' },
+      { letter: 'D', text: 'პილოტი : ცა' }
+    ],
+    correctLetter: 'A'
+  },
+  {
+    id: 7,
+    section: 'ნაწილი I: ანალოგიები',
+    text: 'ხელბორკილი : დაკავება ::',
+    options: [
+      { letter: 'A', text: 'გასაღები : გაღება' },
+      { letter: 'B', text: 'ნიჩაბი : თხრა' },
+      { letter: 'C', text: 'ფანქარი : წერა' },
+      { letter: 'D', text: 'სათვალე : კითხვა' }
+    ],
+    correctLetter: 'A'
+  },
+  {
+    id: 8,
+    section: 'ნაწილი I: ანალოგიები',
+    text: 'მოწმე : ჩვენება ::',
+    options: [
+      { letter: 'A', text: 'კანდიდატი : განცხადება' },
+      { letter: 'B', text: 'მგზავრი : ბილეთი' },
+      { letter: 'C', text: 'მყიდველი : ჩეკი' },
+      { letter: 'D', text: 'მოსწავლე : ნიშანი' }
+    ],
+    correctLetter: 'A'
+  },
+  {
+    id: 9,
+    section: 'ნაწილი I: ანალოგიები',
+    text: 'პატრული : უსაფრთხოება ::',
+    options: [
+      { letter: 'A', text: 'მეხანძრე : დაცვა' },
+      { letter: 'B', text: 'ექიმი : ჯანმრთელობა' },
+      { letter: 'C', text: 'მასწავლებელი : წიგნი' },
+      { letter: 'D', text: 'ადვოკატი : უფლება' }
+    ],
+    correctLetter: 'B'
+  },
+  {
+    id: 10,
+    section: 'ნაწილი I: ანალოგიები',
+    text: 'სასწორი : წონა ::',
+    options: [
+      { letter: 'A', text: 'თერმომეტრი : ტემპერატურა' },
+      { letter: 'B', text: 'საათი : ციფერბლატი' },
+      { letter: 'C', text: 'მმართველი : სიგრძე' },
+      { letter: 'D', text: 'კომპასი : ჩრდილოეთი' }
+    ],
+    correctLetter: 'A'
+  },
+  {
+    id: 11,
+    section: 'ნაწილი I: ანალოგიები',
+    text: 'ბრალდებული : ადვოკატი ::',
+    options: [
+      { letter: 'A', text: 'პაციენტი : ექიმი' },
+      { letter: 'B', text: 'მოსწავლე : კლასი' },
+      { letter: 'C', text: 'კლიენტი : ბანკირი' },
+      { letter: 'D', text: 'მგზავრი : გამცილებელი' }
+    ],
+    correctLetter: 'A'
+  },
+  {
+    id: 12,
+    section: 'ნაწილი I: ანალოგიები',
+    text: 'სირენა : სიგნალი ::',
+    options: [
+      { letter: 'A', text: 'შუქნიშანი : რეგულირება' },
+      { letter: 'B', text: 'ფარანი : ღამე' },
+      { letter: 'C', text: 'რაცია : საუბარი' },
+      { letter: 'D', text: 'კამერა : ვიდეო' }
+    ],
+    correctLetter: 'A'
+  },
+  {
+    id: 13,
+    section: 'ნაწილი I: ანალოგიები',
+    text: 'ალიბი : ეჭვმიტანილი ::',
+    options: [
+      { letter: 'A', text: 'დიპლომი : სპეციალისტი' },
+      { letter: 'B', text: 'იარაღი : ჯარისკაცი' },
+      { letter: 'C', text: 'ნიღაბი : მსახიობი' },
+      { letter: 'D', text: 'ბილეთი : მაყურებელი' }
+    ],
+    correctLetter: 'A'
+  },
+  {
+    id: 14,
+    section: 'ნაწილი I: ანალოგიები',
+    text: 'დაზარალებული : ზიანი ::',
+    options: [
+      { letter: 'A', text: 'გამარჯვებული : პრიზი' },
+      { letter: 'B', text: 'ავტორი : ჰონორარი' },
+      { letter: 'C', text: 'მუშა : დაღლილობა' },
+      { letter: 'D', text: 'სტუდენტი : სტიპენდია' }
+    ],
+    correctLetter: 'C'
+  },
+  {
+    id: 15,
+    section: 'ნაწილი I: ანალოგიები',
+    text: 'კანონი : კონსტიტუცია ::',
+    options: [
+      { letter: 'A', text: 'მდინარე : ოკეანე' },
+      { letter: 'B', text: 'ხე : ტყე' },
+      { letter: 'C', text: 'ვარსკვლავი : გალაქტიკა' },
+      { letter: 'D', text: 'აგური : შენობა' }
+    ],
+    correctLetter: 'D'
+  },
+
+  // ── ნაწილი II: წინადადებების შევსება ──
+  {
+    id: 16,
+    section: 'ნაწილი II: წინადადებების შევსება',
+    text: 'პოლიციელის ქმედება უნდა იყოს _____, რათა არ დაირღვეს მოქალაქის _____.',
+    options: [
+      { letter: 'A', text: 'კანონიერი / უფლებები' },
+      { letter: 'B', text: 'მკაცრი / სიმშვიდე' },
+      { letter: 'C', text: 'სწრაფი / მოთმინება' },
+      { letter: 'D', text: 'ფარული / პირადი სივრცე' }
+    ],
+    correctLetter: 'A'
+  },
+  {
+    id: 17,
+    section: 'ნაწილი II: წინადადებების შევსება',
+    text: 'დანაშაულის _____ ბევრად უფრო ეფექტურია, ვიდრე უკვე მომხდარი ფაქტის _____.',
+    options: [
+      { letter: 'A', text: 'პრევენცია / გამოძიება' },
+      { letter: 'B', text: 'დაგეგმვა / აღკვეთა' },
+      { letter: 'C', text: 'დაფარვა / გაგება' },
+      { letter: 'D', text: 'იგნორირება / დასჯა' }
+    ],
+    correctLetter: 'A'
+  },
+  {
+    id: 18,
+    section: 'ნაწილი II: წინადადებების შევსება',
+    text: 'მიუხედავად იმისა, რომ ბევრი _____ იყო, გამომძიებელმა მაინც შეძლო _____ დადგენა.',
+    options: [
+      { letter: 'A', text: 'დაბრკოლება / ჭეშმარიტების' },
+      { letter: 'B', text: 'მოწმე / სიცრუის' },
+      { letter: 'C', text: 'დრო / ფაქტის' },
+      { letter: 'D', text: 'იარაღი / დანაშაულის' }
+    ],
+    correctLetter: 'A'
+  },
+  {
+    id: 19,
+    section: 'ნაწილი II: წინადადებების შევსება',
+    text: 'სასამართლო პროცესი უნდა იყოს _____, რათა საზოგადოებას არ გაუჩნდეს _____ განცდა.',
+    options: [
+      { letter: 'A', text: 'საჯარო / უსამართლობის' },
+      { letter: 'B', text: 'დახურული / შიშის' },
+      { letter: 'C', text: 'სწრაფი / ეჭვის' },
+      { letter: 'D', text: 'ხანგრძლივი / დაღლილობის' }
+    ],
+    correctLetter: 'A'
+  },
+  {
+    id: 20,
+    section: 'ნაწილი II: წინადადებების შევსება',
+    text: 'ინფორმაციის _____ დაცვა პოლიციის თანამშრომლის _____ მოვალეობაა.',
+    options: [
+      { letter: 'A', text: 'კონფიდენციალურობის / პროფესიული' },
+      { letter: 'B', text: 'სიმრავლის / მთავარი' },
+      { letter: 'C', text: 'სისწორის / ერთადერთი' },
+      { letter: 'D', text: 'საჯაროობის / კანონგარეშე' }
+    ],
+    correctLetter: 'A'
+  },
+
+  // ── ნაწილი III: მათემატიკური მიმდევრობები ──
+  {
+    id: 21,
+    section: 'ნაწილი III: მათემატიკური მიმდევრობები',
+    text: '3, 6, 9, 12, 15, ?',
+    options: [
+      { letter: 'A', text: '16' },
+      { letter: 'B', text: '18' },
+      { letter: 'C', text: '21' },
+      { letter: 'D', text: '20' }
+    ],
+    correctLetter: 'B'
+  },
+  {
+    id: 22,
+    section: 'ნაწილი III: მათემატიკური მიმდევრობები',
+    text: '2, 4, 8, 16, 32, ?',
+    options: [
+      { letter: 'A', text: '40' },
+      { letter: 'B', text: '48' },
+      { letter: 'C', text: '64' },
+      { letter: 'D', text: '56' }
+    ],
+    correctLetter: 'C'
+  },
+  {
+    id: 23,
+    section: 'ნაწილი III: მათემატიკური მიმდევრობები',
+    text: '40, 35, 30, 25, 20, ?',
+    options: [
+      { letter: 'A', text: '15' },
+      { letter: 'B', text: '10' },
+      { letter: 'C', text: '5' },
+      { letter: 'D', text: '18' }
+    ],
+    correctLetter: 'A'
+  },
+  {
+    id: 24,
+    section: 'ნაწილი III: მათემატიკური მიმდევრობები',
+    text: '1, 3, 7, 15, 31, ?',
+    options: [
+      { letter: 'A', text: '45' },
+      { letter: 'B', text: '63' },
+      { letter: 'C', text: '50' },
+      { letter: 'D', text: '62' }
+    ],
+    correctLetter: 'B'
+  },
+  {
+    id: 25,
+    section: 'ნაწილი III: მათემატიკური მიმდევრობები',
+    text: '5, 10, 8, 13, 11, 16, ?',
+    options: [
+      { letter: 'A', text: '14' },
+      { letter: 'B', text: '19' },
+      { letter: 'C', text: '21' },
+      { letter: 'D', text: '18' }
+    ],
+    correctLetter: 'A'
+  },
+  {
+    id: 26,
+    section: 'ნაწილი III: მათემატიკური მიმდევრობები',
+    text: '100, 90, 81, 73, ?',
+    options: [
+      { letter: 'A', text: '65' },
+      { letter: 'B', text: '66' },
+      { letter: 'C', text: '60' },
+      { letter: 'D', text: '64' }
+    ],
+    correctLetter: 'A'
+  },
+  {
+    id: 27,
+    section: 'ნაწილი III: მათემატიკური მიმდევრობები',
+    text: '1, 4, 9, 16, 25, ?',
+    options: [
+      { letter: 'A', text: '30' },
+      { letter: 'B', text: '35' },
+      { letter: 'C', text: '36' },
+      { letter: 'D', text: '49' }
+    ],
+    correctLetter: 'C'
+  },
+  {
+    id: 28,
+    section: 'ნაწილი III: მათემატიკური მიმდევრობები',
+    text: '2, 6, 18, 54, ?',
+    options: [
+      { letter: 'A', text: '108' },
+      { letter: 'B', text: '162' },
+      { letter: 'C', text: '150' },
+      { letter: 'D', text: '200' }
+    ],
+    correctLetter: 'B'
+  },
+
+  // ── ნაწილი III: პროცენტები ──
+  {
+    id: 29,
+    section: 'ნაწილი III: პროცენტები',
+    text: 'ნივთი ღირდა 80 ლარი. მისი ფასი 10%-ით გაიზარდა. რა არის ახალი ფასი?',
+    options: [
+      { letter: 'A', text: '88 ლარი' },
+      { letter: 'B', text: '90 ლარი' },
+      { letter: 'C', text: '82 ლარი' },
+      { letter: 'D', text: '96 ლარი' }
+    ],
+    correctLetter: 'A'
+  },
+  {
+    id: 30,
+    section: 'ნაწილი III: პროცენტები',
+    text: '200 კაციდან 20%-მა ვერ გაიარა ტესტი. რამდენი კაცი ჩაიჭრა?',
+    options: [
+      { letter: 'A', text: '20' },
+      { letter: 'B', text: '40' },
+      { letter: 'C', text: '50' },
+      { letter: 'D', text: '30' }
+    ],
+    correctLetter: 'B'
+  },
+  {
+    id: 31,
+    section: 'ნაწილი III: პროცენტები',
+    text: 'საწვავის ფასი 2 ლარიდან 2.5 ლარამდე გაიზარდა. რამდენი პროცენტია ზრდა?',
+    options: [
+      { letter: 'A', text: '20%' },
+      { letter: 'B', text: '25%' },
+      { letter: 'C', text: '50%' },
+      { letter: 'D', text: '15%' }
+    ],
+    correctLetter: 'B'
+  },
+  {
+    id: 32,
+    section: 'ნაწილი III: პროცენტები',
+    text: '500 ლარის 5% შეადგენს:',
+    options: [
+      { letter: 'A', text: '25 ლარს' },
+      { letter: 'B', text: '50 ლარს' },
+      { letter: 'C', text: '5 ლარს' },
+      { letter: 'D', text: '10 ლარს' }
+    ],
+    correctLetter: 'A'
+  },
+
+  // ── ნაწილი III: საშუალო არითმეტიკული ──
+  {
+    id: 33,
+    section: 'ნაწილი III: საშუალო არითმეტიკული',
+    text: 'სამი რიცხვის საშუალოა 10. იპოვეთ მათი ჯამი.',
+    options: [
+      { letter: 'A', text: '20' },
+      { letter: 'B', text: '30' },
+      { letter: 'C', text: '15' },
+      { letter: 'D', text: '40' }
+    ],
+    correctLetter: 'B'
+  },
+  {
+    id: 34,
+    section: 'ნაწილი III: საშუალო არითმეტიკული',
+    text: 'პოლიციელის ხელფასი 4 თვის განმავლობაში იყო: 1000, 1200, 1100, 1500. რა არის საშუალო?',
+    options: [
+      { letter: 'A', text: '1200' },
+      { letter: 'B', text: '1300' },
+      { letter: 'C', text: '1250' },
+      { letter: 'D', text: '1150' }
+    ],
+    correctLetter: 'A'
+  },
+  {
+    id: 35,
+    section: 'ნაწილი III: საშუალო არითმეტიკული',
+    text: '5 ადამიანის საშუალო ასაკი 30 წელია. თუ ერთის ასაკია 50, რა არის დანარჩენი 4-ის საშუალო?',
+    options: [
+      { letter: 'A', text: '20' },
+      { letter: 'B', text: '25' },
+      { letter: 'C', text: '35' },
+      { letter: 'D', text: '28' }
+    ],
+    correctLetter: 'B'
+  },
+  {
+    id: 36,
+    section: 'ნაწილი III: საშუალო არითმეტიკული',
+    text: 'იპოვეთ 10-ის, 20-ის და 60-ის საშუალო.',
+    options: [
+      { letter: 'A', text: '30' },
+      { letter: 'B', text: '40' },
+      { letter: 'C', text: '35' },
+      { letter: 'D', text: '45' }
+    ],
+    correctLetter: 'A'
+  },
+
+  // ── ნაწილი IV: ლოგიკა და სიტყვების მიმდევრობები ──
+  {
+    id: 37,
+    section: 'ნაწილი IV: ლოგიკა და სიტყვების მიმდევრობები',
+    text: 'წამი, წუთი, საათი, დღე, ?',
+    options: [
+      { letter: 'A', text: 'კვირა' },
+      { letter: 'B', text: 'წელი' },
+      { letter: 'C', text: 'დრო' },
+      { letter: 'D', text: 'წამზომი' }
+    ],
+    correctLetter: 'A'
+  },
+  {
+    id: 38,
+    section: 'ნაწილი IV: ლოგიკა და სიტყვების მიმდევრობები',
+    text: 'დილა, შუადღე, საღამო, ?',
+    options: [
+      { letter: 'A', text: 'ალიონი' },
+      { letter: 'B', text: 'ღამე' },
+      { letter: 'C', text: 'მზე' },
+      { letter: 'D', text: 'გუშინ' }
+    ],
+    correctLetter: 'B'
+  },
+  {
+    id: 39,
+    section: 'ნაწილი IV: ლოგიკა და სიტყვების მიმდევრობები',
+    text: 'იანვარი, მარტი, მაისი, ივლისი, ?',
+    options: [
+      { letter: 'A', text: 'აგვისტო' },
+      { letter: 'B', text: 'სექტემბერი' },
+      { letter: 'C', text: 'ივნისი' },
+      { letter: 'D', text: 'ოქტომბერი' }
+    ],
+    correctLetter: 'B'
+  },
+  {
+    id: 40,
+    section: 'ნაწილი IV: ლოგიკა და სიტყვების მიმდევრობები',
+    text: 'ეჭვმიტანილი, დაკავება, ბრალდება, ?',
+    options: [
+      { letter: 'A', text: 'სასამართლო' },
+      { letter: 'B', text: 'დანაშაული' },
+      { letter: 'C', text: 'პატრული' },
+      { letter: 'D', text: 'გაქცევა' }
+    ],
+    correctLetter: 'A'
+  },
+  {
+    id: 41,
+    section: 'ნაწილი IV: ლოგიკა და სიტყვების მიმდევრობები',
+    text: 'სოფელი, დაბა, ქალაქი, ?',
+    options: [
+      { letter: 'A', text: 'ქვეყანა' },
+      { letter: 'B', text: 'ქუჩა' },
+      { letter: 'C', text: 'რაიონი' },
+      { letter: 'D', text: 'დასახლება' }
+    ],
+    correctLetter: 'A'
+  },
+  {
+    id: 42,
+    section: 'ნაწილი IV: ლოგიკა და სიტყვების მიმდევრობები',
+    text: 'პატარა, საშუალო, დიდი, ?',
+    options: [
+      { letter: 'A', text: 'გიგანტური' },
+      { letter: 'B', text: 'მძიმე' },
+      { letter: 'C', text: 'წონა' },
+      { letter: 'D', text: 'სიგრძე' }
+    ],
+    correctLetter: 'A'
+  },
+  {
+    id: 43,
+    section: 'ნაწილი IV: ლოგიკა',
+    text: 'თუ ყველა პოლიციელი ატარებს ფორმას და გიორგი პოლიციელია, მაშინ:',
+    options: [
+      { letter: 'A', text: 'გიორგი ატარებს ფორმას' },
+      { letter: 'B', text: 'მხოლოდ გიორგი ატარებს ფორმას' },
+      { letter: 'C', text: 'გიორგი არ არის პოლიციელი' },
+      { letter: 'D', text: 'დასკვნა ვერ გაკეთდება' }
+    ],
+    correctLetter: 'A'
+  },
+  {
+    id: 44,
+    section: 'ნაწილი IV: ლოგიკა',
+    text: 'არცერთი დამნაშავე არ არის პატიოსანი. ზოგიერთი ადამიანი დამნაშავეა. მაშასადამე:',
+    options: [
+      { letter: 'A', text: 'ყველა ადამიანი პატიოსანია' },
+      { letter: 'B', text: 'ზოგიერთი ადამიანი არ არის პატიოსანი' },
+      { letter: 'C', text: 'ყველა პატიოსანი ადამიანი დამნაშავეა' },
+      { letter: 'D', text: 'დასკვნა არ გამომდინარეობს' }
+    ],
+    correctLetter: 'B'
+  },
+  {
+    id: 45,
+    section: 'ნაწილი IV: ლოგიკა',
+    text: 'ყველა ოფიცერი გაწვრთნილია. ზოგიერთი გაწვრთნილი ადამიანი შეიარაღებულია. მაშასადამე:',
+    options: [
+      { letter: 'A', text: 'ყველა ოფიცერი შეიარაღებულია' },
+      { letter: 'B', text: 'ზოგიერთი ოფიცერი შეიძლება შეიარაღებული იყოს' },
+      { letter: 'C', text: 'შეიარაღებული ადამიანი ოფიცერია' },
+      { letter: 'D', text: 'გაწვრთნილი ადამიანი ყოველთვის ოფიცერია' }
+    ],
+    correctLetter: 'B'
+  },
+  {
+    id: 46,
+    section: 'ნაწილი IV: ლოგიკა',
+    text: 'თუ წვიმს, მაშინ გზა სველია. გზა არ არის სველი. დასკვნა:',
+    options: [
+      { letter: 'A', text: 'წვიმს' },
+      { letter: 'B', text: 'არ წვიმს' },
+      { letter: 'C', text: 'გზა სველია' },
+      { letter: 'D', text: 'დასკვნა ვერ გაკეთდება' }
+    ],
+    correctLetter: 'B'
+  },
+  {
+    id: 47,
+    section: 'ნაწილი IV: ლოგიკა',
+    text: 'ყველა ძაღლი ცხოველია. ყველა ცხოველი სუნთქავს. მაშასადამე:',
+    options: [
+      { letter: 'A', text: 'ყველა ძაღლი სუნთქავს' },
+      { letter: 'B', text: 'ზოგიერთი ძაღლი არ სუნთქავს' },
+      { letter: 'C', text: 'ყველა სუნთქავი ძაღლია' },
+      { letter: 'D', text: 'ცხოველი ყოველთვის ძაღლია' }
+    ],
+    correctLetter: 'A'
+  },
+  {
+    id: 48,
+    section: 'ნაწილი IV: ლოგიკა',
+    text: 'ოთახში 5 სკამია. სამ სკამზე ადამიანი ზის. რამდენი სკამი თავისუფალია?',
+    options: [
+      { letter: 'A', text: '1' },
+      { letter: 'B', text: '2' },
+      { letter: 'C', text: '3' },
+      { letter: 'D', text: '4' }
+    ],
+    correctLetter: 'B'
+  },
+  {
+    id: 49,
+    section: 'ნაწილი IV: ლოგიკა',
+    text: 'გიორგი ნინოზე მაღალია. ნინო ლუკაზე მაღალია. ვინ არის ყველაზე დაბალი?',
+    options: [
+      { letter: 'A', text: 'გიორგი' },
+      { letter: 'B', text: 'ნინო' },
+      { letter: 'C', text: 'ლუკა' },
+      { letter: 'D', text: 'ყველა ერთნაირია' }
+    ],
+    correctLetter: 'C'
+  },
+  {
+    id: 50,
+    section: 'ნაწილი IV: ლოგიკა',
+    text: 'ყველა ყვავილი მცენარეა. ვარდი ყვავილია. ვარდი ____________.',
+    options: [
+      { letter: 'A', text: 'ყოველთვის წითელია' },
+      { letter: 'B', text: 'მცენარეა' },
+      { letter: 'C', text: 'ყვავილი არ არის' },
+      { letter: 'D', text: 'დასკვნა ვერ გაკეთდება' }
+    ],
+    correctLetter: 'B'
+  },
+
+  // ── ნაწილი V: სიტყვების ტესტი ──
+  {
+    id: 52,
+    section: 'ნაწილი V: სიტყვების ტესტი',
+    text: '"მიუკერძოებელი" — სინონიმი:',
+    options: [
+      { letter: 'A', text: 'სამართლიანი' },
+      { letter: 'B', text: 'მკაცრი' },
+      { letter: 'C', text: 'ჩუმი' },
+      { letter: 'D', text: 'სწრაფი' }
+    ],
+    correctLetter: 'A'
+  },
+  {
+    id: 53,
+    section: 'ნაწილი V: სიტყვების ტესტი',
+    text: '"ლეგიტიმური" — მნიშვნელობა:',
+    options: [
+      { letter: 'A', text: 'ძვირადღირებული' },
+      { letter: 'B', text: 'კანონიერი' },
+      { letter: 'C', text: 'უცხოური' },
+      { letter: 'D', text: 'საიდუმლო' }
+    ],
+    correctLetter: 'B'
+  },
+  {
+    id: 54,
+    section: 'ნაწილი V: სიტყვების ტესტი',
+    text: '"ალიბი" — ნიშნავს:',
+    options: [
+      { letter: 'A', text: 'იარაღს' },
+      { letter: 'B', text: 'სხვაგან ყოფნას' },
+      { letter: 'C', text: 'აღიარებას' },
+      { letter: 'D', text: 'ჯარიმას' }
+    ],
+    correctLetter: 'B'
+  },
+  {
+    id: 55,
+    section: 'ნაწილი V: სიტყვების ტესტი',
+    text: '"ვერიფიკაცია" — ნიშნავს:',
+    options: [
+      { letter: 'A', text: 'შემოწმებას' },
+      { letter: 'B', text: 'წაშლას' },
+      { letter: 'C', text: 'გაგზავნას' },
+      { letter: 'D', text: 'დამალვას' }
+    ],
+    correctLetter: 'A'  // PDF answer key says B but correct meaning is A (შემოწმება)
+  },
+  {
+    id: 56,
+    section: 'ნაწილი V: სიტყვების ტესტი',
+    text: '"ექსტრადიცია" — ნიშნავს:',
+    options: [
+      { letter: 'A', text: 'გადაცემას' },
+      { letter: 'B', text: 'გათავისუფლებას' },
+      { letter: 'C', text: 'დაკითხვას' },
+      { letter: 'D', text: 'დაჯარიმებას' }
+    ],
+    correctLetter: 'A'
+  },
+  {
+    id: 57,
+    section: 'ნაწილი V: სიტყვების ტესტი',
+    text: 'აირჩიეთ "აგრესიულის" ანტონიმი:',
+    options: [
+      { letter: 'A', text: 'მშვიდი' },
+      { letter: 'B', text: 'ბოროტი' },
+      { letter: 'C', text: 'ძლიერი' },
+      { letter: 'D', text: 'ხმამაღალი' }
+    ],
+    correctLetter: 'A'
+  },
+  {
+    id: 58,
+    section: 'ნაწილი V: სიტყვების ტესტი',
+    text: 'აირჩიეთ "დეფიციტის" ანტონიმი:',
+    options: [
+      { letter: 'A', text: 'სიჭარბე' },
+      { letter: 'B', text: 'სიმცირე' },
+      { letter: 'C', text: 'სიღარიბე' },
+      { letter: 'D', text: 'დაკარგვა' }
+    ],
+    correctLetter: 'A'
+  },
+  {
+    id: 59,
+    section: 'ნაწილი V: სიტყვების ტესტი',
+    text: '"სანქცია" — სინონიმი:',
+    options: [
+      { letter: 'A', text: 'ჯილდო' },
+      { letter: 'B', text: 'სასჯელი' },
+      { letter: 'C', text: 'უფლება' },
+      { letter: 'D', text: 'თხოვნა' }
+    ],
+    correctLetter: 'B'
+  },
+
+  // ── ნაწილი VI: ტექსტის ანალიზი ──
+  {
+    id: 60,
+    section: 'ნაწილი VI: ტექსტის ანალიზი',
+    passage: 'ვიდეოჯარიმების სისტემა საქართველოში 2017 წლიდან ამოქმედდა. მისი მიზანი საგზაო მოძრაობის უსაფრთხოების გაუმჯობესებაა. კვლევებმა აჩვენა, რომ იმ მონაკვეთებზე, სადაც კამერები დგას, ავარიების რაოდენობა 30%-ით შემცირდა. თუმცა, მძღოლების ნაწილი უკმაყოფილოა, რადგან თვლიან, რომ სისტემა ორიენტირებულია ბიუჯეტის შევსებაზე და არა პრევენციაზე.',
+    text: 'როდის ამოქმედდა სისტემა?',
+    options: [
+      { letter: 'A', text: '2015' },
+      { letter: 'B', text: '2017' },
+      { letter: 'C', text: '2020' },
+      { letter: 'D', text: '2010' }
+    ],
+    correctLetter: 'B'
+  },
+  {
+    id: 61,
+    section: 'ნაწილი VI: ტექსტის ანალიზი',
+    passage: 'ვიდეოჯარიმების სისტემა საქართველოში 2017 წლიდან ამოქმედდა. მისი მიზანი საგზაო მოძრაობის უსაფრთხოების გაუმჯობესებაა. კვლევებმა აჩვენა, რომ იმ მონაკვეთებზე, სადაც კამერები დგას, ავარიების რაოდენობა 30%-ით შემცირდა. თუმცა, მძღოლების ნაწილი უკმაყოფილოა, რადგან თვლიან, რომ სისტემა ორიენტირებულია ბიუჯეტის შევსებაზე და არა პრევენციაზე.',
+    text: 'რა არის სისტემის მთავარი მიზანი?',
+    options: [
+      { letter: 'A', text: 'ფულის შეგროვება' },
+      { letter: 'B', text: 'უსაფრთხოება' },
+      { letter: 'C', text: 'მძღოლების დასჯა' },
+      { letter: 'D', text: 'კამერების გაყიდვა' }
+    ],
+    correctLetter: 'B'
+  },
+  {
+    id: 62,
+    section: 'ნაწილი VI: ტექსტის ანალიზი',
+    passage: 'ვიდეოჯარიმების სისტემა საქართველოში 2017 წლიდან ამოქმედდა. მისი მიზანი საგზაო მოძრაობის უსაფრთხოების გაუმჯობესებაა. კვლევებმა აჩვენა, რომ იმ მონაკვეთებზე, სადაც კამერები დგას, ავარიების რაოდენობა 30%-ით შემცირდა. თუმცა, მძღოლების ნაწილი უკმაყოფილოა, რადგან თვლიან, რომ სისტემა ორიენტირებულია ბიუჯეტის შევსებაზე და არა პრევენციაზე.',
+    text: 'რამდენით შემცირდა ავარიები კამერების მონაკვეთზე?',
+    options: [
+      { letter: 'A', text: '10%' },
+      { letter: 'B', text: '50%' },
+      { letter: 'C', text: '30%' },
+      { letter: 'D', text: '20%' }
+    ],
+    correctLetter: 'C'
+  },
+  {
+    id: 63,
+    section: 'ნაწილი VI: ტექსტის ანალიზი',
+    passage: 'ვიდეოჯარიმების სისტემა საქართველოში 2017 წლიდან ამოქმედდა. მისი მიზანი საგზაო მოძრაობის უსაფრთხოების გაუმჯობესებაა. კვლევებმა აჩვენა, რომ იმ მონაკვეთებზე, სადაც კამერები დგას, ავარიების რაოდენობა 30%-ით შემცირდა. თუმცა, მძღოლების ნაწილი უკმაყოფილოა, რადგან თვლიან, რომ სისტემა ორიენტირებულია ბიუჯეტის შევსებაზე და არა პრევენციაზე.',
+    text: 'რატომ არიან უკმაყოფილო მძღოლები?',
+    options: [
+      { letter: 'A', text: 'კამერები ცუდად იღებს' },
+      { letter: 'B', text: 'ბიუჯეტის შევსებაზე ორიენტირების გამო' },
+      { letter: 'C', text: 'ჯარიმები დაბალია' },
+      { letter: 'D', text: 'გზები ცუდია' }
+    ],
+    correctLetter: 'B'
+  },
+  {
+    id: 64,
+    section: 'ნაწილი VI: ტექსტის ანალიზი',
+    passage: 'ვიდეოჯარიმების სისტემა საქართველოში 2017 წლიდან ამოქმედდა. მისი მიზანი საგზაო მოძრაობის უსაფრთხოების გაუმჯობესებაა. კვლევებმა აჩვენა, რომ იმ მონაკვეთებზე, სადაც კამერები დგას, ავარიების რაოდენობა 30%-ით შემცირდა. თუმცა, მძღოლების ნაწილი უკმაყოფილოა, რადგან თვლიან, რომ სისტემა ორიენტირებულია ბიუჯეტის შევსებაზე და არა პრევენციაზე.',
+    text: 'რა დადებითი ეფექტი აქვს სისტემას?',
+    options: [
+      { letter: 'A', text: 'მეტი მანქანა' },
+      { letter: 'B', text: 'ავარიების კლება' },
+      { letter: 'C', text: 'სიჩქარის ზრდა' },
+      { letter: 'D', text: 'მძღოლების ნდობა' }
+    ],
+    correctLetter: 'B'
+  },
+  {
+    id: 65,
+    section: 'ნაწილი VI: ტექსტის ანალიზი',
+    passage: 'ვიდეოჯარიმების სისტემა საქართველოში 2017 წლიდან ამოქმედდა. მისი მიზანი საგზაო მოძრაობის უსაფრთხოების გაუმჯობესებაა. კვლევებმა აჩვენა, რომ იმ მონაკვეთებზე, სადაც კამერები დგას, ავარიების რაოდენობა 30%-ით შემცირდა. თუმცა, მძღოლების ნაწილი უკმაყოფილოა, რადგან თვლიან, რომ სისტემა ორიენტირებულია ბიუჯეტის შევსებაზე და არა პრევენციაზე.',
+    text: 'რა არის "პრევენცია" ამ კონტექსტში?',
+    options: [
+      { letter: 'A', text: 'დანაშაულის თავიდან აცილება' },
+      { letter: 'B', text: 'დაჯარიმება' },
+      { letter: 'C', text: 'ფოტოების გადაღება' },
+      { letter: 'D', text: 'საუბარი' }
+    ],
+    correctLetter: 'A'
+  }
+];
+
+// ═══════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════
+let state = {
+  shuffledQuestions: [],   // [{...question, shuffledOptions:[{origLetter,text,isCorrect}]}]
+  answers: {},             // questionId -> selectedOrigLetter
+  currentIndex: 0,
+  secondsLeft: CONFIG.timerMinutes * 60,
+  timerInterval: null,
+  submitted: false
+};
+
+// ═══════════════════════════════════════════
+// FISHER-YATES SHUFFLE
+// ═══════════════════════════════════════════
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// ═══════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════
+function init() {
+  document.getElementById('info-q-count').textContent = QUESTIONS.length + ' კითხვა';
+  const saved = loadState();
+  if (saved && !saved.submitted) {
+    restoreExam(saved);
+  }
+}
+
+function buildShuffledQuestions() {
+  const qs = shuffle([...QUESTIONS]);
+  return qs.map(q => {
+    const shuffledOptions = shuffle(q.options.map(opt => ({
+      origLetter: opt.letter,
+      text: opt.text,
+      isCorrect: opt.letter === q.correctLetter
+    })));
+    return { ...q, shuffledOptions };
+  });
+}
+
+// ═══════════════════════════════════════════
+// START
+// ═══════════════════════════════════════════
+function startExam() {
+  clearSavedState();
+  state.shuffledQuestions = buildShuffledQuestions();
+  state.answers = {};
+  state.currentIndex = 0;
+  state.secondsLeft = CONFIG.timerMinutes * 60;
+  state.submitted = false;
+  showScreen('exam-screen');
+  renderNav();
+  renderQuestion();
+  startTimer();
+}
+
+function restoreExam(saved) {
+  state = saved;
+  showScreen('exam-screen');
+  renderNav();
+  renderQuestion();
+  startTimer();
+}
+
+// ═══════════════════════════════════════════
+// TIMER
+// ═══════════════════════════════════════════
+function startTimer() {
+  clearInterval(state.timerInterval);
+  updateTimerDisplay();
+  state.timerInterval = setInterval(() => {
+    state.secondsLeft--;
+    updateTimerDisplay();
+    persistState();
+    if (state.secondsLeft <= 0) {
+      clearInterval(state.timerInterval);
+      submitExam();
+    }
+  }, 1000);
+}
+
+function updateTimerDisplay() {
+  const m = Math.floor(state.secondsLeft / 60);
+  const s = state.secondsLeft % 60;
+  const el = document.getElementById('timer-display');
+  el.textContent = String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+  el.classList.toggle('warning', state.secondsLeft <= 300);
+}
+
+// ═══════════════════════════════════════════
+// RENDER
+// ═══════════════════════════════════════════
+function renderQuestion() {
+  const q = state.shuffledQuestions[state.currentIndex];
+  const total = state.shuffledQuestions.length;
+
+  document.getElementById('q-counter').textContent =
+    'კითხვა ' + (state.currentIndex + 1) + ' / ' + total;
+  document.getElementById('section-tag').textContent = q.section;
+
+  // Passage (reading comprehension)
+  let passageHTML = '';
+  if (q.passage) {
+    passageHTML = '<div class="passage-block"><div class="passage-label">ტექსტი</div>' + q.passage + '</div>';
+  }
+  document.getElementById('question-text').innerHTML = passageHTML +
+    '<span style="font-size:17px;font-weight:600;line-height:1.65;">' + q.text + '</span>';
+
+  const optList = document.getElementById('options-list');
+  optList.innerHTML = '';
+  const letters = ['A', 'B', 'C', 'D'];
+  const selectedOrig = state.answers[q.id];
+
+  const answered = selectedOrig !== undefined;
+
+  q.shuffledOptions.forEach((opt, idx) => {
+    const displayLetter = letters[idx];
+    const btn = document.createElement('button');
+    let cls = 'option-btn';
+
+    if (answered) {
+      btn.disabled = true;
+      if (opt.isCorrect) {
+        // Always highlight the correct answer in green
+        cls += ' feedback-correct';
+      } else if (opt.origLetter === selectedOrig) {
+        // The wrong choice the user picked
+        cls += ' feedback-wrong';
+      }
+    }
+
+    const icon = answered
+      ? (opt.isCorrect ? '<span class="feedback-icon">✓</span>'
+        : (opt.origLetter === selectedOrig ? '<span class="feedback-icon">✗</span>' : ''))
+      : '';
+
+    btn.className = cls;
+    btn.innerHTML = '<span class="option-letter">' + displayLetter + '</span><span style="flex:1">' + opt.text + '</span>' + icon;
+    if (!answered) {
+      btn.addEventListener('click', () => selectAnswer(q.id, opt.origLetter));
+    }
+    optList.appendChild(btn);
+  });
+
+  document.getElementById('btn-prev').disabled = state.currentIndex === 0;
+  document.getElementById('btn-next').style.display =
+    state.currentIndex === total - 1 ? 'none' : '';
+
+  renderNav();
+  updateProgress();
+}
+
+function renderNav() {
+  const grid = document.getElementById('nav-grid');
+  grid.innerHTML = '';
+  state.shuffledQuestions.forEach((q, idx) => {
+    const btn = document.createElement('button');
+    const userAnswer = state.answers[q.id];
+    const isAnswered = userAnswer !== undefined;
+    const isCorrect = isAnswered && userAnswer === q.correctLetter;
+    const isCurrent = idx === state.currentIndex;
+
+    let cls = 'nav-btn';
+    if (isAnswered) cls += isCorrect ? ' correct' : ' wrong';
+    if (isCurrent) cls += ' current';
+
+    btn.className = cls;
+    btn.textContent = idx + 1;
+    btn.addEventListener('click', () => { state.currentIndex = idx; renderQuestion(); });
+    grid.appendChild(btn);
+  });
+}
+
+function updateProgress() {
+  const answered = Object.keys(state.answers).length;
+  const total = state.shuffledQuestions.length;
+  const pct = total > 0 ? (answered / total * 100) : 0;
+  document.getElementById('progress-fill').style.width = pct + '%';
+  document.getElementById('progress-text').textContent = answered + ' / ' + total;
+}
+
+// ═══════════════════════════════════════════
+// NAVIGATION
+// ═══════════════════════════════════════════
+function selectAnswer(qId, origLetter) {
+  state.answers[qId] = origLetter;
+  renderQuestion();
+  persistState();
+}
+
+function nextQuestion() {
+  if (state.currentIndex < state.shuffledQuestions.length - 1) {
+    state.currentIndex++;
+    renderQuestion();
+  }
+}
+
+function prevQuestion() {
+  if (state.currentIndex > 0) {
+    state.currentIndex--;
+    renderQuestion();
+  }
+}
+
+// ═══════════════════════════════════════════
+// SUBMIT
+// ═══════════════════════════════════════════
+function confirmSubmit() {
+  const unanswered = state.shuffledQuestions.length - Object.keys(state.answers).length;
+  const msgEl = document.getElementById('modal-msg');
+  if (unanswered > 0) {
+    msgEl.textContent = 'გამოტოვებული კითხვა: ' + unanswered + '. გსურთ ტესტის დასრულება?';
+  } else {
+    msgEl.textContent = 'გსურთ ტესტის დასრულება?';
+  }
+  document.getElementById('modal-overlay').classList.add('open');
+}
+
+function closeModal() {
+  document.getElementById('modal-overlay').classList.remove('open');
+}
+
+function submitExam() {
+  closeModal();
+  clearInterval(state.timerInterval);
+  state.submitted = true;
+  clearSavedState();
+  showResults();
+}
+
+// ═══════════════════════════════════════════
+// RESULTS
+// ═══════════════════════════════════════════
+function showResults() {
+  showScreen('results-screen');
+
+  let correct = 0;
+  const wrong = [];
+
+  state.shuffledQuestions.forEach(q => {
+    const userAnswer = state.answers[q.id];
+    const isCorrect = userAnswer === q.correctLetter;
+    if (isCorrect) {
+      correct++;
+    } else {
+      wrong.push({ q, userAnswer });
+    }
+  });
+
+  const total = state.shuffledQuestions.length;
+  const passed = correct >= CONFIG.passThreshold;
+
+  // Summary
+  const summary = document.getElementById('result-summary');
+  summary.innerHTML = `
+    <div class="result-stat">
+      <div class="stat-value">${correct}</div>
+      <div class="stat-label">სწორი პასუხი</div>
+    </div>
+    <div class="result-stat">
+      <div class="stat-value">${total - correct}</div>
+      <div class="stat-label">არასწორი პასუხი</div>
+    </div>
+    <div class="result-stat">
+      <div class="stat-value verdict ${passed ? 'pass' : 'fail'}">${passed ? 'ჩაბარებული ✓' : correct + ' / ' + CONFIG.passThreshold}</div>
+      <div class="stat-label">${passed ? 'შედეგი' : 'საჭირო მინიმუმი: ' + CONFIG.passThreshold}</div>
+    </div>
+  `;
+
+  if (!passed) {
+    const banner = document.createElement('div');
+    banner.style.cssText = 'border:1.5px solid var(--border);padding:28px 32px;margin-bottom:32px;background:var(--surface);';
+    banner.innerHTML = `
+      <div style="font-size:17px;font-weight:700;margin-bottom:8px;color:var(--text);">არ დანებდე — შენ შეგიძლია!</div>
+      <div style="font-size:14px;color:var(--muted);line-height:1.7;">ამჯერად ცოტა არ გეყო. გადახედე გამოტოვებულ კითხვებს, გაიმეორე მასალა და კვლავ სცადე — წარმატება ახლოს არის.</div>
+    `;
+    summary.insertAdjacentElement('afterend', banner);
+  }
+
+  // Review wrong answers
+  const reviewList = document.getElementById('review-list');
+  if (wrong.length === 0) {
+    reviewList.innerHTML = '<p style="color:var(--correct);font-weight:600;padding:16px 0;">ყველა კითხვა სწორად გიპასუხია!</p>';
+    return;
+  }
+
+  const letters = ['A', 'B', 'C', 'D'];
+  reviewList.innerHTML = '';
+
+  wrong.forEach(({ q, userAnswer }) => {
+    const item = document.createElement('div');
+    item.className = 'review-item';
+
+    // Find display letters for user answer and correct answer in the shuffled order
+    let userDisplayLetter = '—';
+    let userText = 'გამოტოვებული';
+    let correctText = '';
+    let correctDisplayLetter = '';
+
+    q.shuffledOptions.forEach((opt, idx) => {
+      if (opt.origLetter === userAnswer) {
+        userDisplayLetter = letters[idx];
+        userText = opt.text;
+      }
+      if (opt.isCorrect) {
+        correctDisplayLetter = letters[idx];
+        correctText = opt.text;
+      }
+    });
+
+    item.innerHTML = `
+      <div class="review-item-header">${q.text}</div>
+      <div class="review-detail">
+        <div class="review-answer wrong-answer">
+          <span class="ans-label">თქვენი:</span>
+          <span>${userAnswer ? userDisplayLetter + '. ' + userText : 'გამოტოვებული'}</span>
+        </div>
+        <div class="review-answer correct-answer">
+          <span class="ans-label">სწორი:</span>
+          <span>${correctDisplayLetter}. ${correctText}</span>
+        </div>
+      </div>
+    `;
+    reviewList.appendChild(item);
+  });
+}
+
+// ═══════════════════════════════════════════
+// PERSISTENCE
+// ═══════════════════════════════════════════
+function persistState() {
+  try {
+    const toSave = {
+      shuffledQuestions: state.shuffledQuestions,
+      answers: state.answers,
+      currentIndex: state.currentIndex,
+      secondsLeft: state.secondsLeft,
+      submitted: state.submitted
+    };
+    localStorage.setItem(CONFIG.storageKey, JSON.stringify(toSave));
+  } catch (e) { /* quota exceeded – ignore */ }
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(CONFIG.storageKey);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) { return null; }
+}
+
+function clearSavedState() {
+  try { localStorage.removeItem(CONFIG.storageKey); } catch (e) {}
+}
+
+// ═══════════════════════════════════════════
+// UTILS
+// ═══════════════════════════════════════════
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function restartExam() {
+  clearSavedState();
+  showScreen('start-screen');
+}
+
+// ═══════════════════════════════════════════
+// BOOT
+// ═══════════════════════════════════════════
+init();
+</script>
+</body>
+</html>
